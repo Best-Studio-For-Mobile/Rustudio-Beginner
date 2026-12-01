@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Beginner-friendly editor
+- **New "midnight" look** (`crates/rustudio-engine/src/theme.rs`): deep navy panels, a violet accent (Play, links, resize handles), a cyan glow on whatever you point at or pick, rounder corners, and bigger touch targets on Android (nothing you tap is thinner than 34 px; dock tab bars are taller). The Studio Settings dialog uses the same palette.
+- **Simple view in Settings**: the dialog now opens showing only the 14 Studio settings (and 11 rustudio options) beginners actually use, with plain-English names ("Zoom toward where I point"), a one-line explanation under each, and friendlier page and section names. **Show all settings** (bottom bar) brings back every Studio row exactly as before; searching always looks through everything. The test harness (`studio_settings:` / `studio_settings_fill:`) still opens with every row shown.
+- **Welcome guide on the Start Page**: a four-step card (pick a template, pick things, Play, Stop) with a "Got it, hide this" button that remembers your choice. The templates heading now says "Open a Template (start here)".
+
 ## v1.0.9-r3 (2026-12-01)
 
 A focused hotfix release over `v1.0.9r2` fixing Toolbox/Asset Manager imports, invisible R6 rig rendering, and Playtest fullscreen movement, packaged as a single signed **Universal Release APK (`arm64-v8a` + `x86_64`)** (`versionCode 16842768`) for seamless in-place upgrades.

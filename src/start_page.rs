@@ -975,8 +975,52 @@ impl Editor {
         q.is_empty() || text.to_lowercase().contains(&q)
     }
 
+    /// A first-timer's guide at the top of Home: what to do first, in plain
+    /// words. "Got it" hides it for good (remembered with the window's other UI state).
+    fn start_welcome(&self, ui: &mut egui::Ui) {
+        let id = egui::Id::new("start_welcome_dismissed");
+        if ui.ctx().data_mut(|d| d.get_persisted::<bool>(id)).unwrap_or(false) {
+            return;
+        }
+        egui::Frame::new()
+            .fill(theme::PANEL_DARK)
+            .stroke(Stroke::new(1.0, theme::ACCENT))
+            .corner_radius(CornerRadius::same(12))
+            .inner_margin(egui::Margin::same(14))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("Welcome! Let's make your first game").size(20.0).strong().color(theme::TEXT));
+                ui.add_space(4.0);
+                ui.label(RichText::new("Never used a game editor before? No problem. Four steps:").color(theme::TEXT_DIM));
+                ui.add_space(8.0);
+                for (n, title, text) in [
+                    ("1", "Pick a template", "Scroll down to \"Open a Template\" and tap Baseplate. It is a flat, empty world to build on."),
+                    ("2", "Pick things to change them", "Tap an object in the 3D view. Its settings (color, size, position) appear in the Properties panel."),
+                    ("3", "Press Play to test", "Tap the Play button (the triangle) at the top. You will walk around inside your own game."),
+                    ("4", "Press Stop to keep building", "Tap the Stop button (the square) to come back and edit. Save your work from the File menu."),
+                ] {
+                    ui.horizontal_top(|ui| {
+                        ui.label(RichText::new(n).size(20.0).strong().color(theme::SELECT));
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(title).strong().color(theme::TEXT));
+                            ui.label(RichText::new(text).color(theme::TEXT_DIM));
+                        });
+                    });
+                    ui.add_space(4.0);
+                }
+                ui.add_space(4.0);
+                if ui.button("Got it, hide this").clicked() {
+                    ui.ctx().data_mut(|d| d.insert_persisted(id, true));
+                }
+            });
+        ui.add_space(14.0);
+    }
+
     fn start_home(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
         let searching = !self.start.search.trim().is_empty();
+        if !searching {
+            self.start_welcome(ui);
+        }
         self.start_templates_section(ui, searching, todo);
 
         // Recently opened from Roblox (the download cache's list).
@@ -1124,7 +1168,7 @@ impl Editor {
 
         // Title; on the right, Reset once something was hidden or moved.
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Open a Template").size(16.0).strong().color(theme::TEXT));
+            ui.label(RichText::new("Open a Template (start here)").size(16.0).strong().color(theme::TEXT));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if (hidden_n > 0 || !self.start.tpl.order.is_empty())
                     && ui

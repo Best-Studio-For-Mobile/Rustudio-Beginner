@@ -568,33 +568,113 @@ pub fn parse(d: &Def, text: &str) -> Option<Val> {
 
 // ------------------------------------------------------------------ the dialog
 
-/// Colours of Studio's dialog (sampled from checks/studio-settings/vinegar).
+/// Colours of the settings dialog: the editor's midnight palette
+/// (crates/rustudio-engine/src/theme.rs).
 mod c {
     use egui::Color32;
-    pub const BG: Color32 = Color32::from_rgb(25, 26, 31);
-    pub const LIST: Color32 = Color32::from_rgb(39, 41, 48);
-    pub const LIST_SEL: Color32 = Color32::from_rgb(19, 35, 93);
-    pub const LIST_HOVER: Color32 = Color32::from_rgb(45, 48, 58);
-    pub const SEARCH: Color32 = Color32::from_rgb(40, 41, 49);
-    pub const ROW: Color32 = Color32::from_rgb(32, 34, 39);
-    pub const ROW_HOVER: Color32 = Color32::from_rgb(41, 43, 50);
-    pub const BUTTON: Color32 = Color32::from_rgb(53, 55, 65);
-    pub const TEXT: Color32 = Color32::from_rgb(222, 223, 226);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(110, 112, 118);
-    pub const CHECK_ON: Color32 = Color32::from_rgb(247, 247, 248);
-    pub const CHECK_OFF: Color32 = Color32::from_rgb(44, 46, 54);
-    pub const CHECK_MARK: Color32 = Color32::from_rgb(32, 34, 39);
+    pub const BG: Color32 = Color32::from_rgb(10, 12, 22);
+    pub const LIST: Color32 = Color32::from_rgb(22, 26, 48);
+    pub const LIST_SEL: Color32 = Color32::from_rgb(70, 52, 170);
+    pub const LIST_HOVER: Color32 = Color32::from_rgb(38, 45, 78);
+    pub const SEARCH: Color32 = Color32::from_rgb(26, 31, 56);
+    pub const ROW: Color32 = Color32::from_rgb(18, 22, 40);
+    pub const ROW_HOVER: Color32 = Color32::from_rgb(28, 34, 62);
+    pub const BUTTON: Color32 = Color32::from_rgb(44, 52, 96);
+    pub const TEXT: Color32 = Color32::from_rgb(232, 236, 250);
+    pub const TEXT_DIM: Color32 = Color32::from_rgb(140, 148, 182);
+    pub const CHECK_ON: Color32 = Color32::from_rgb(0, 214, 255);
+    pub const CHECK_OFF: Color32 = Color32::from_rgb(36, 42, 74);
+    pub const CHECK_MARK: Color32 = Color32::from_rgb(10, 12, 22);
 }
 
 const ROW_H: f32 = 28.0;
 const LIST_ROW_H: f32 = 34.0;
 const FONT: f32 = 12.0;
 
+// ------------------------------------------------------------------ the simple view
+//
+// A new person opens Settings and meets 218 rows named after Studio's internals.
+// The simple view (the default when a person opens the dialog) keeps only the
+// rows below, says what each one does in plain words, and puts one line of
+// help under it. "Show all settings" brings back every row exactly as Studio
+// has it; the test harness (`studio_settings:` / `studio_settings_fill:`
+// actions) always opens with everything shown.
+
+/// What the simple view keeps: (class, prop, plain name, one line of help).
+/// Every row here is one rustudio acts on (HAS_EFFECT above), so none is greyed.
+const EASY: &[(&str, &str, &str, &str)] = &[
+    ("Studio", "Theme", "Light or dark look", "Choose how the editor looks. Tap the box to pick Light, Dark or Default."),
+    ("Studio", "Auto-Recovery Enabled", "Keep a backup of my work", "Saves a spare copy every few minutes, so a crash or a dead battery doesn't lose your place."),
+    ("Studio", "Camera Speed", "Camera speed", "How fast the camera flies when you move around. Tap the number and type a new one (1.5 is normal)."),
+    ("Studio", "Camera Pan Speed", "Sideways drag speed", "How far the view slides when you drag it sideways."),
+    ("Studio", "Camera Mouse Wheel Speed", "Zoom speed", "How far each scroll or pinch zooms in and out."),
+    ("Studio", "Camera Zoom to Mouse Position", "Zoom toward where I point", "On: zooming moves toward the spot you point at. Off: zooming goes straight ahead."),
+    ("Studio", "Show Hover Over", "Highlight what I point at", "Outlines the object under your finger or cursor before you pick it."),
+    ("Studio", "Select Color", "Outline color of picked objects", "The color of the outline around what you picked. Tap the little square to choose."),
+    ("Studio", "Selection Line Thickness", "Outline thickness", "Makes the outline around picked objects thicker, so it is easier to see."),
+    ("Studio", "Clear Output On Start", "Clean the message list on Play", "Wipes old messages from the Output window every time you press Play."),
+    ("Studio", "Show Hidden Objects in Explorer", "Show hidden objects", "Also lists objects that Roblox normally hides in the Explorer."),
+    ("Studio", "Main Volume", "Volume", "How loud sounds are while you test your game. 1 is full volume, 0 is silent."),
+    ("Studio", "Text Wrapping", "Wrap long lines in scripts", "Long lines of code fold onto the next line instead of running off the screen."),
+    ("RenderSettings", "EditQualityLevel", "Graphics quality while building", "Lower is smoother on slower phones, higher looks nicer. Not sure? Pick Level 01."),
+];
+
+/// The rustudio-page options the simple view keeps (their own text is already plain).
+const EASY_OPTS: &[&str] = &[
+    "quality",
+    "resolution",
+    "fps",
+    "perf_overlay",
+    "ui_scale",
+    "editor_joystick",
+    "mobile_floating_windows",
+    "show_view_selector",
+    "autosave_enabled",
+    "autosave_interval_secs",
+    "update_check",
+];
+
+fn easy(d: &Def) -> Option<&'static (&'static str, &'static str, &'static str, &'static str)> {
+    EASY.iter().find(|e| e.0 == d.class && e.1 == d.prop)
+}
+
+/// A page's name in the simple view.
+fn easy_page(name: &'static str) -> &'static str {
+    match name {
+        "Studio" => "Basics",
+        "Selection" => "Picking objects",
+        "Script Editor" => "Writing scripts",
+        "Rendering" => "Graphics",
+        RUSTUDIO_PAGE_NAME => "App & phone",
+        other => other,
+    }
+}
+
+/// A category header's name in the simple view.
+fn easy_cat(cat: &str) -> &str {
+    match cat {
+        "General" => "Basics",
+        "Camera" => "Moving the camera",
+        "Auto-Recovery" => "Backups",
+        "Selection Visualization" => "How picked objects look",
+        "Output" => "Messages",
+        "Audio" => "Sound",
+        "Explorer" => "Object list",
+        "Performance" => "Speed and looks",
+        "Interface" => "Buttons and layout",
+        "Auto-Save" => "Saving",
+        other => other,
+    }
+}
+
 #[derive(Default)]
 pub struct Dialog {
     pub open: bool,
     pub page: usize,
     pub search: String,
+    /// Every Studio row, named as Studio names it. Off (the default) is the
+    /// simple view for beginners; see EASY above.
+    pub show_all: bool,
     /// Collapsed categories (page, category).
     collapsed: std::collections::HashSet<(usize, &'static str)>,
     /// The row being typed into and its text.
@@ -636,6 +716,9 @@ impl Dialog {
     pub fn open_at(&mut self, page: &str, fill: bool) {
         self.open = true;
         self.fill = fill;
+        // Only the test harness and the comparison captures come this way;
+        // they address rows by name and need all of them.
+        self.show_all = true;
         let (page, query) = page.split_once('?').unwrap_or((page, ""));
         self.search = query.to_string();
         let (page, scroll) = page.split_once('/').unwrap_or((page, ""));
@@ -647,14 +730,53 @@ impl Dialog {
         }
     }
 
+    /// The simple view shows only the beginner rows, until the person
+    /// searches (a search looks through everything).
+    fn only_easy(&self) -> bool {
+        !self.show_all && self.search.trim().is_empty()
+    }
+
+    /// A row's name: plain words in the simple view, Studio's own otherwise.
+    fn label_of(&self, d: &Def) -> &'static str {
+        if !self.show_all {
+            if let Some(e) = easy(d) {
+                return e.2;
+            }
+        }
+        d.label
+    }
+
     fn matches(&self, d: &Def) -> bool {
+        if self.only_easy() && easy(d).is_none() {
+            return false;
+        }
         let q = self.search.trim().to_lowercase();
-        q.is_empty() || d.label.to_lowercase().contains(&q)
+        q.is_empty() || d.label.to_lowercase().contains(&q) || easy(d).is_some_and(|e| e.2.to_lowercase().contains(&q))
     }
 
     fn matches_opt(&self, o: &rustudio_core::rustudio_settings::Opt) -> bool {
+        if self.only_easy() && !EASY_OPTS.contains(&o.key) {
+            return false;
+        }
         let q = self.search.trim().to_lowercase();
         q.is_empty() || o.cat.to_lowercase().contains(&q) || o.label.to_lowercase().contains(&q) || RUSTUDIO_PAGE_NAME.contains(&q)
+    }
+
+    /// The line above the simple view's rows.
+    fn simple_banner(&self, ui: &mut egui::Ui) {
+        if self.show_all || !self.search.trim().is_empty() {
+            return;
+        }
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new("Simple view: just the settings most people use. Tap \"Show all settings\" at the bottom to see everything.")
+                    .size(DESC_FONT)
+                    .color(c::TEXT_DIM),
+            );
+        });
+        ui.add_space(6.0);
     }
 
     pub fn ui(&mut self, ctx: &egui::Context) {
@@ -663,7 +785,7 @@ impl Dialog {
         }
         let screen = ctx.content_rect();
         let mut open = true;
-        let mut win = egui::Window::new("Studio Settings")
+        let mut win = egui::Window::new(if self.show_all { "Studio Settings" } else { "Settings" })
             .id(egui::Id::new("studio_settings_dialog"))
             .order(egui::Order::Foreground)
             .collapsible(false)
@@ -761,7 +883,8 @@ impl Dialog {
             } else if resp.hovered() {
                 p.rect_filled(r, 0.0, c::LIST_HOVER);
             }
-            p.text(Pos2::new(r.min.x + 4.0, r.center().y), egui::Align2::LEFT_CENTER, page_name(i), FontId::proportional(FONT), c::TEXT);
+            let shown_name = if self.show_all { page_name(i) } else { easy_page(page_name(i)) };
+            p.text(Pos2::new(r.min.x + 4.0, r.center().y), egui::Align2::LEFT_CENTER, shown_name, FontId::proportional(FONT), c::TEXT);
             if resp.clicked() && i != self.page {
                 self.page = i;
                 self.editing = None;
@@ -799,6 +922,14 @@ impl Dialog {
         if button(ui, close_r, "studio_settings_close", "Close") {
             close = true;
         }
+        // Simple view <-> every Studio row.
+        let view_text = if self.show_all { "Simple view" } else { "Show all settings" };
+        let vw = ui.fonts_mut(|f| f.layout_no_wrap(view_text.into(), font.clone(), c::TEXT).size().x) + 18.0;
+        let view_r = Rect::from_center_size(Pos2::new(close_r.min.x - 8.0 - vw / 2.0, by), Vec2::new(vw, 24.0));
+        if button(ui, view_r, "studio_settings_view", view_text) {
+            self.show_all = !self.show_all;
+            self.editing = None;
+        }
         if self.confirm_reset {
             self.reset_confirm(ui.ctx());
         }
@@ -827,6 +958,7 @@ impl Dialog {
 
     /// The page's property grid.
     fn grid(&mut self, ui: &mut egui::Ui) {
+        self.simple_banner(ui);
         if self.page == RUSTUDIO_PAGE {
             return self.rustudio_grid(ui);
         }
@@ -847,7 +979,7 @@ impl Dialog {
         // the first column to its contents).
         let label_w = rows
             .iter()
-            .map(|&i| ui.fonts_mut(|f| f.layout_no_wrap(DEFS[i].label.to_string(), font.clone(), c::TEXT).size().x))
+            .map(|&i| ui.fonts_mut(|f| f.layout_no_wrap(self.label_of(&DEFS[i]).to_string(), font.clone(), c::TEXT).size().x))
             .fold(0.0f32, f32::max);
         let col = (22.0 + label_w + 18.0).min((w * 0.54).max(160.0));
         ui.spacing_mut().item_spacing = Vec2::ZERO;
@@ -861,7 +993,7 @@ impl Dialog {
                 cat = d.cat;
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
                 let open = !self.collapsed.contains(&(self.page, cat));
-                paint_category(ui, r, cat, open);
+                paint_category(ui, r, if self.show_all { cat } else { easy_cat(cat) }, open);
                 if resp.clicked() {
                     if open {
                         self.collapsed.insert((self.page, cat));
@@ -892,10 +1024,27 @@ impl Dialog {
 
     fn row_inner(&mut self, ui: &mut egui::Ui, i: usize, w: f32, col: f32) {
         let d = &DEFS[i];
-        let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
+        // The simple view puts a line of plain help under the row; `r` below
+        // is the setting's own line and `r_full` the row with that help.
+        let help = if self.show_all { None } else { easy(d).map(|e| e.3) };
+        let help_galley = help.map(|h| {
+            let mut job = egui::text::LayoutJob::single_section(
+                h.to_string(),
+                egui::TextFormat { font_id: FontId::proportional(DESC_FONT), color: c::TEXT_DIM, ..Default::default() },
+            );
+            job.wrap = egui::text::TextWrapping::wrap_at_width((w - 30.0).max(80.0));
+            ui.fonts_mut(|f| f.layout_job(job))
+        });
+        let full_h = ROW_H + help_galley.as_ref().map_or(0.0, |g| g.size().y + 10.0);
+        let (r_full, resp) = ui.allocate_exact_size(Vec2::new(w, full_h), Sense::click());
+        let r = Rect::from_min_size(r_full.min, Vec2::new(w, ROW_H));
         let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
         let p = ui.painter().clone();
-        p.rect_filled(inner, 0.0, if resp.hovered() { c::ROW_HOVER } else { c::ROW });
+        let bg = if resp.hovered() { c::ROW_HOVER } else { c::ROW };
+        p.rect_filled(Rect::from_min_max(r_full.min, Pos2::new(r_full.max.x, r_full.max.y - 1.0)), 0.0, bg);
+        if let Some(g) = help_galley {
+            p.galley(Pos2::new(r.min.x + 22.0, r.max.y + 1.0), g, c::TEXT_DIM);
+        }
         // The column divider.
         p.vline(r.min.x + col - 4.0, inner.y_range(), egui::Stroke::new(1.0, c::BG));
         let ro = matches!(d.kind, Kind::ReadOnly);
@@ -905,7 +1054,7 @@ impl Dialog {
             Pos2::new(r.min.x + 22.0, inner.min.y),
             Pos2::new((r.min.x + 22.0 + (col - 28.0).max(1.0)).min(r.min.x + col - 6.0), inner.max.y),
         );
-        paint_clipped_label(ui, &p, label_rect, d.label, font.clone(), tc);
+        paint_clipped_label(ui, &p, label_rect, self.label_of(d), font.clone(), tc);
         let v = store().read().unwrap().vals[i].clone();
         let vx = r.min.x + col;
         let vr = Rect::from_min_max(Pos2::new(vx, inner.min.y), inner.max);
@@ -1159,6 +1308,7 @@ impl Dialog {
     /// overrides shows that and can't be changed.
     fn rustudio_grid(&mut self, ui: &mut egui::Ui) {
         use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
+        // (the simple view's banner is drawn by grid(), which calls this)
         let rows: Vec<usize> = (0..OPTS.len()).filter(|&i| self.matches_opt(&OPTS[i])).collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
@@ -1178,7 +1328,7 @@ impl Dialog {
                 cat = o.cat;
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
                 let open = !self.collapsed.contains(&(self.page, cat));
-                paint_category(ui, r, cat, open);
+                paint_category(ui, r, if self.show_all { cat } else { easy_cat(cat) }, open);
                 if resp.clicked() {
                     if open {
                         self.collapsed.insert((self.page, cat));
